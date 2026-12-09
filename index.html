@@ -978,8 +978,11 @@
                   <input type="text" id="memName" class="form-control" required />
                 </div>
                 <div class="form-group">
-                  <label class="form-label">كود العضو / الباركود *</label>
-                  <input type="text" id="memCode" class="form-control" placeholder="مثال: 1005" required />
+                  <label class="form-label">كود العضو / الباركود (تلقائي)</label>
+                  <div style="display:flex;gap:6px;align-items:center;">
+                    <input type="text" id="memCode" class="form-control" placeholder="جاري توليد الكود..." readonly required />
+                    <button type="button" id="refreshMemCodeBtn" class="btn btn-outline btn-sm" title="تحديث الكود التلقائي">🔄</button>
+                  </div>
                 </div>
                 <div class="form-group">
                   <label class="form-label">رقم الهاتف (واتساب) *</label>
@@ -2692,7 +2695,7 @@
       if (route === "plans-types") renderPlanTypes();
       if (route === "plans-categories") renderPlanCategories();
       if (route === "plans-packages") { populateCategorySelects(); renderPackages(); }
-      if (route === "members-add") { populateCategorySelects(); populatePlanSelects(); updateNewMemberCalc(); }
+      if (route === "members-add") { populateCategorySelects(); populatePlanSelects(); fillAddMemberAutoCode(); updateNewMemberCalc(); }
       if (route === "members-list") renderMembersList();
       if (route === "members-search") { populatePlanSelects(); renderAdvSearch(); }
       if (route === "members-payments") { populateMemberSelects(); renderPaymentsAndInstallments(); }
@@ -2748,6 +2751,28 @@
         osc.start();
         setTimeout(() => { osc.stop(); ctx.close(); }, 180);
       } catch (e) {}
+    }
+
+    /* ==================== AUTO MEMBER CODE ==================== */
+    function computeNextMemberCode() {
+      let maxNum = 1004;
+      for (const m of (state.gym_members || [])) {
+        if (!m || !m.code) continue;
+        const match = String(m.code).trim().match(/(\d+)$/);
+        if (match) {
+          const n = parseInt(match[1], 10);
+          if (!Number.isNaN(n) && n > maxNum) {
+            maxNum = n;
+          }
+        }
+      }
+      return String(maxNum + 1);
+    }
+
+    function fillAddMemberAutoCode() {
+      const inp = document.getElementById("memCode");
+      if (!inp) return;
+      inp.value = computeNextMemberCode();
     }
 
     function getMemberEffectiveStatus(m) {
@@ -3315,7 +3340,8 @@
           m.start_date, m.end_date, m.remaining_sessions, getMemberEffectiveStatus(m)
         ].join(","));
       });
-      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const blob = new Blob(["﻿" + lines.join("
+")], { type: "text/csv;charset=utf-8;" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `members_${new Date().toISOString().slice(0, 10)}.csv`;
@@ -4184,6 +4210,11 @@
         document.getElementById("cameraBox").classList.add("hidden");
       });
 
+      document.getElementById("refreshMemCodeBtn")?.addEventListener("click", () => {
+        fillAddMemberAutoCode();
+        showToast("تم تحديث الكود التلقائي");
+      });
+
       document.getElementById("addMemberForm").addEventListener("submit", (e) => {
         e.preventDefault();
         if (!hasPerm("members_add")) return showToast("لا تملك صلاحية إضافة عضو", "err");
@@ -4229,6 +4260,7 @@
         document.getElementById("memPhotoPreview").classList.add("hidden");
         e.target.reset();
         document.getElementById("memStartDate").value = new Date().toISOString().slice(0, 10);
+        fillAddMemberAutoCode();
         updateNewMemberCalc();
         renderDashboard();
         showToast("تم تسجيل العضو بنجاح");
@@ -4609,6 +4641,7 @@
     applyBranding();
     initSupabaseClient();
     bindEvents();
+    fillAddMemberAutoCode();
   </script>
 </body>
 </html>
